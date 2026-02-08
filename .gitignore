@@ -1,0 +1,21 @@
+# Logs
+logs/*.log
+
+# PowerShell module output
+output/
+
+# VS Code
+.vscode/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Secrets - never commit
+*.secret
+*.pfx
+*.key
+
+# Pester test results
+testResults.xml
+coverage.xml

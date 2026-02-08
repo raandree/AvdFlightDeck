@@ -1,0 +1,47 @@
+{
+  "hostPool": {
+    "name": "hp-external-prod-01",
+    "friendlyName": "External Production Host Pool",
+    "description": "Host pool for external contractors and partners",
+    "resourceGroupName": "rg-avd-external-prod",
+    "location": "westeurope",
+    "type": "Pooled",
+    "loadBalancerType": "BreadthFirst",
+    "maxSessionLimit": 8,
+    "validationEnvironment": false,
+    "preferredAppGroupType": "Desktop",
+    "startVMOnConnect": true,
+    "tags": {
+      "Environment": "Production",
+      "Category": "External",
+      "ManagedBy": "AVD-Deployer",
+      "CostCenter": "IT-External"
+    }
+  },
+  "workspace": {
+    "name": "ws-external-prod-01",
+    "friendlyName": "External Production Workspace"
+  },
+  "sessionHosts": {
+    "count": 3,
+    "vmSize": "Standard_D4s_v5",
+    "namePrefix": "vm-ext-",
+    "osDiskType": "Premium_LRS",
+    "osDiskSizeGB": 128,
+    "availabilityZone": "2",
+    "licenseType": "Windows_Client",
+    "securityType": "TrustedLaunch",
+    "secureBootEnabled": true,
+    "vTpmEnabled": true
+  },
+  "network": {
+    "vnetResourceGroupName": "rg-network-prod",
+    "vnetName": "vnet-external-prod",
+    "subnetName": "snet-avd-external"
+  },
+  "domainJoin": {
+    "domainName": "corp.contoso.com",
+    "ouPath": "OU=AVD-External,OU=Computers,DC=corp,DC=contoso,DC=com",
+    "domainJoinUserPrincipalName": "avdjoin@corp.contoso.com"
+  }
+}

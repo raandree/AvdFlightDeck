@@ -1,0 +1,48 @@
+{
+  "hostPool": {
+    "name": "hp-defence-prod-01",
+    "friendlyName": "Defence Production Host Pool",
+    "description": "Host pool for high-security and defence workloads",
+    "resourceGroupName": "rg-avd-defence-prod",
+    "location": "westeurope",
+    "type": "Pooled",
+    "loadBalancerType": "DepthFirst",
+    "maxSessionLimit": 6,
+    "validationEnvironment": false,
+    "preferredAppGroupType": "Desktop",
+    "startVMOnConnect": false,
+    "tags": {
+      "Environment": "Production",
+      "Category": "Defence",
+      "ManagedBy": "AVD-Deployer",
+      "CostCenter": "Security-Defence",
+      "Classification": "Restricted"
+    }
+  },
+  "workspace": {
+    "name": "ws-defence-prod-01",
+    "friendlyName": "Defence Production Workspace"
+  },
+  "sessionHosts": {
+    "count": 4,
+    "vmSize": "Standard_D8s_v5",
+    "namePrefix": "vm-def-",
+    "osDiskType": "Premium_LRS",
+    "osDiskSizeGB": 256,
+    "availabilityZone": "3",
+    "licenseType": "Windows_Client",
+    "securityType": "TrustedLaunch",
+    "secureBootEnabled": true,
+    "vTpmEnabled": true
+  },
+  "network": {
+    "vnetResourceGroupName": "rg-network-defence",
+    "vnetName": "vnet-defence-prod",
+    "subnetName": "snet-avd-defence"
+  },
+  "domainJoin": {
+    "domainName": "secure.contoso.com",
+    "ouPath": "OU=AVD-Defence,OU=SecureComputers,DC=secure,DC=contoso,DC=com",
+    "domainJoinUserPrincipalName": "avdjoin-sec@secure.contoso.com"
+  }
+}

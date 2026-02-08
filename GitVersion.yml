@@ -1,0 +1,44 @@
+mode: Mainline
+assembly-versioning-scheme: MajorMinorPatch
+assembly-file-versioning-scheme: MajorMinorPatch
+next-version: 1.0.0
+major-version-bump-message: '\+semver:\s?(breaking|major)'
+minor-version-bump-message: '\+semver:\s?(feature|minor)'
+patch-version-bump-message: '\+semver:\s?(fix|patch)'
+no-bump-message: '\+semver:\s?none'
+legacy-semver-padding: 4
+build-metadata-padding: 4
+commits-since-version-source-padding: 4
+
+branches:
+  main:
+    tag: ''
+    regex: ^master$|^main$
+    source-branches: ['develop', 'release']
+    is-release-branch: true
+
+  develop:
+    tag: 'preview'
+    regex: ^dev(elop)?(ment)?$
+    source-branches: []
+    is-release-branch: false
+
+  feature:
+    tag: 'preview'
+    regex: ^features?[/-]
+    source-branches: ['develop']
+    increment: Minor
+
+  hotfix:
+    tag: 'fix'
+    regex: ^hotfix(es)?[/-]
+    source-branches: ['main']
+
+  release:
+    tag: ''
+    regex: ^releases?[/-]
+    source-branches: ['develop']
+    is-release-branch: true
+
+ignore:
+  sha: []

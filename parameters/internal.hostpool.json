@@ -1,0 +1,47 @@
+{
+  "hostPool": {
+    "name": "hp-internal-prod-01",
+    "friendlyName": "Internal Production Host Pool",
+    "description": "Host pool for internal corporate employees",
+    "resourceGroupName": "rg-avd-internal-prod",
+    "location": "westeurope",
+    "type": "Pooled",
+    "loadBalancerType": "BreadthFirst",
+    "maxSessionLimit": 10,
+    "validationEnvironment": false,
+    "preferredAppGroupType": "Desktop",
+    "startVMOnConnect": true,
+    "tags": {
+      "Environment": "Production",
+      "Category": "Internal",
+      "ManagedBy": "AVD-Deployer",
+      "CostCenter": "IT-Internal"
+    }
+  },
+  "workspace": {
+    "name": "ws-internal-prod-01",
+    "friendlyName": "Internal Production Workspace"
+  },
+  "sessionHosts": {
+    "count": 5,
+    "vmSize": "Standard_D4s_v5",
+    "namePrefix": "vm-int-",
+    "osDiskType": "Premium_LRS",
+    "osDiskSizeGB": 128,
+    "availabilityZone": "1",
+    "licenseType": "Windows_Client",
+    "securityType": "TrustedLaunch",
+    "secureBootEnabled": true,
+    "vTpmEnabled": true
+  },
+  "network": {
+    "vnetResourceGroupName": "rg-network-prod",
+    "vnetName": "vnet-internal-prod",
+    "subnetName": "snet-avd-internal"
+  },
+  "domainJoin": {
+    "domainName": "corp.contoso.com",
+    "ouPath": "OU=AVD-Internal,OU=Computers,DC=corp,DC=contoso,DC=com",
+    "domainJoinUserPrincipalName": "avdjoin@corp.contoso.com"
+  }
+}
