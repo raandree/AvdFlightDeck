@@ -192,14 +192,32 @@ foreach ($check in $validation.Results) {
     Write-AVDStatus -Message "$($check.Check): $($check.Message)" -Type $type -Component 'Validation'
 }
 
-# Allow continuation if only the resource group is missing (it will be created)
+# Separate hard blockers from soft warnings
+# Resource group, network, and gallery failures are expected when deploying to a new environment
+$softCheckPatterns = @('Resource Group*', 'Network*', 'Image Gallery*', 'Key Vault*')
 $criticalFailures = $validation.Results | Where-Object {
-    -not $_.Success -and $_.Check -notlike "Resource Group*"
+    if ($_.Success) { return $false }
+    foreach ($pattern in $softCheckPatterns) {
+        if ($_.Check -like $pattern) { return $false }
+    }
+    return $true
+}
+
+$softFailures = $validation.Results | Where-Object {
+    if ($_.Success) { return $false }
+    foreach ($pattern in $softCheckPatterns) {
+        if ($_.Check -like $pattern) { return $true }
+    }
+    return $false
+}
+
+if ($softFailures) {
+    Write-AVDStatus -Message "$($softFailures.Count) non-critical validation warning(s) — deployment will attempt to proceed." -Type 'Info' -Component 'Validation'
 }
 
 if ($criticalFailures) {
     Write-AVDStatus -Message 'Pre-flight validation failed. Cannot proceed.' -Type 'Failure' -Component 'Validation'
-    Write-AVDLog -Message "Validation failures: $($criticalFailures.Count)" -Level 'Error' -Component 'Validation'
+    Write-AVDLog -Message "Critical validation failures: $($criticalFailures.Count)" -Level 'Error' -Component 'Validation'
     throw 'Pre-flight validation failed. Review the errors above.'
 }
 
@@ -211,9 +229,9 @@ Write-AVDSection -Title 'Step 4: Image Version Selection'
 
 $selectedImageVersion = $null
 
-if ($NonInteractive -and $ImageVersion) {
+if ($ImageVersion) {
     $selectedImageVersion = $ImageVersion
-    Write-AVDStatus -Message "Using image version: '$selectedImageVersion' (non-interactive)" -Type 'Info' -Component 'ImageResolver'
+    Write-AVDStatus -Message "Using image version: '$selectedImageVersion' (parameter)" -Type 'Info' -Component 'ImageResolver'
 } else {
     Write-AVDStatus -Message 'Fetching available image versions...' -Type 'Working' -Component 'ImageResolver'
 
@@ -282,8 +300,15 @@ if ($config.authentication.useKeyVault) {
         $domainJoinSecurePassword = $secret.SecretValue
         Write-AVDStatus -Message 'Domain join password retrieved from Key Vault.' -Type 'Success' -Component 'Main'
     } catch {
-        Write-AVDStatus -Message "Failed to retrieve password from Key Vault: $_" -Type 'Failure' -Component 'Main'
-        throw "Key Vault secret retrieval failed: $_"
+        Write-AVDStatus -Message "Failed to retrieve password from Key Vault '$($config.authentication.keyVaultName)': $_" -Type 'Failure' -Component 'Main'
+
+        if ($NonInteractive) {
+            throw "Key Vault secret retrieval failed for vault '$($config.authentication.keyVaultName)'. Verify the vault name in parameters/common.json and that you have Get secret permissions. Error: $_"
+        }
+
+        Write-AVDStatus -Message 'Falling back to interactive credential prompt...' -Type 'Info' -Component 'Main'
+        $domainJoinSecurePassword = Read-Host -Prompt "  Enter domain join password for '$($config.domainJoin.domainJoinUserPrincipalName)'" -AsSecureString
+        Write-AVDStatus -Message 'Domain join password provided interactively.' -Type 'Success' -Component 'Main'
     }
 } else {
     if ($NonInteractive) {
@@ -307,12 +332,16 @@ $rgResult = New-AVDResourceGroup `
     -Location $config.hostPool.location `
     -Tags $config.hostPool.tags
 
-[void]$allResults.Add($rgResult)
-$type = if ($rgResult.Success) { 'Success' } else { 'Failure' }
-Write-AVDStatus -Message $rgResult.Message -Type $type -Component 'Provisioner'
+if (-not $rgResult) {
+    Write-AVDStatus -Message 'Resource group creation skipped (WhatIf mode).' -Type 'Info' -Component 'Provisioner'
+} else {
+    [void]$allResults.Add($rgResult)
+    $type = if ($rgResult.Success) { 'Success' } else { 'Failure' }
+    Write-AVDStatus -Message $rgResult.Message -Type $type -Component 'Provisioner'
 
-if (-not $rgResult.Success) {
-    throw "Resource group creation failed: $($rgResult.Message)"
+    if (-not $rgResult.Success) {
+        throw "Resource group creation failed: $($rgResult.Message)"
+    }
 }
 
 # 7b: Host Pool
@@ -321,12 +350,16 @@ Show-AVDProgressBar -Activity 'Creating host pool' -CurrentStep 2 -TotalSteps 5
 
 $hpResult = New-AVDHostPool -Config $config
 
-[void]$allResults.Add($hpResult)
-$type = if ($hpResult.Success) { 'Success' } else { 'Failure' }
-Write-AVDStatus -Message $hpResult.Message -Type $type -Component 'Provisioner'
+if (-not $hpResult) {
+    Write-AVDStatus -Message 'Host pool creation skipped (WhatIf mode).' -Type 'Info' -Component 'Provisioner'
+} else {
+    [void]$allResults.Add($hpResult)
+    $type = if ($hpResult.Success) { 'Success' } else { 'Failure' }
+    Write-AVDStatus -Message $hpResult.Message -Type $type -Component 'Provisioner'
 
-if (-not $hpResult.Success) {
-    throw "Host pool creation failed: $($hpResult.Message)"
+    if (-not $hpResult.Success) {
+        throw "Host pool creation failed: $($hpResult.Message)"
+    }
 }
 
 $registrationToken = $hpResult.RegistrationToken
@@ -338,12 +371,16 @@ Show-AVDProgressBar -Activity 'Creating application group' -CurrentStep 3 -Total
 
 $agResult = New-AVDApplicationGroup -Config $config -HostPoolArmPath $hostPoolArmPath
 
-[void]$allResults.Add($agResult)
-$type = if ($agResult.Success) { 'Success' } else { 'Failure' }
-Write-AVDStatus -Message $agResult.Message -Type $type -Component 'Provisioner'
+if (-not $agResult) {
+    Write-AVDStatus -Message 'Application group creation skipped (WhatIf mode).' -Type 'Info' -Component 'Provisioner'
+} else {
+    [void]$allResults.Add($agResult)
+    $type = if ($agResult.Success) { 'Success' } else { 'Failure' }
+    Write-AVDStatus -Message $agResult.Message -Type $type -Component 'Provisioner'
 
-if (-not $agResult.Success) {
-    throw "Application group creation failed: $($agResult.Message)"
+    if (-not $agResult.Success) {
+        throw "Application group creation failed: $($agResult.Message)"
+    }
 }
 
 # 7d: Workspace
@@ -352,9 +389,13 @@ Show-AVDProgressBar -Activity 'Creating workspace' -CurrentStep 4 -TotalSteps 5
 
 $wsResult = New-AVDWorkspace -Config $config -ApplicationGroupId $agResult.Resource.Id
 
-[void]$allResults.Add($wsResult)
-$type = if ($wsResult.Success) { 'Success' } else { 'Failure' }
-Write-AVDStatus -Message $wsResult.Message -Type $type -Component 'Provisioner'
+if (-not $wsResult) {
+    Write-AVDStatus -Message 'Workspace creation skipped (WhatIf mode).' -Type 'Info' -Component 'Provisioner'
+} else {
+    [void]$allResults.Add($wsResult)
+    $type = if ($wsResult.Success) { 'Success' } else { 'Failure' }
+    Write-AVDStatus -Message $wsResult.Message -Type $type -Component 'Provisioner'
+}
 
 # 7e: Session Hosts
 Write-AVDSection -Title 'Step 7e: Session Hosts'

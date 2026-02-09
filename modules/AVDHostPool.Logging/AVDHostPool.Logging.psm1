@@ -110,7 +110,10 @@ function Write-AVDLog {
 
         [Parameter()]
         [ValidateNotNullOrEmpty()]
-        [string]$Component = 'General'
+        [string]$Component = 'General',
+
+        [Parameter()]
+        [switch]$FileOnly
     )
 
     process {
@@ -128,12 +131,14 @@ function Write-AVDLog {
             $logEntry | Out-File -FilePath $script:LogFilePath -Append -Encoding utf8
         }
 
-        # Write to appropriate console stream
-        switch ($Level) {
-            'Debug' { Write-Debug $Message }
-            'Information' { Write-Information $Message -InformationAction Continue }
-            'Warning' { Write-Warning $Message }
-            'Error' { Write-Error $Message }
+        # Write to appropriate console stream (skip when caller already wrote to console)
+        if (-not $FileOnly) {
+            switch ($Level) {
+                'Debug' { Write-Debug $Message }
+                'Information' { Write-Information $Message -InformationAction Continue }
+                'Warning' { Write-Warning $Message }
+                'Error' { Write-Error $Message }
+            }
         }
     }
 }
@@ -245,7 +250,7 @@ function Write-AVDStatus {
     Write-Host "  $($style.Icon) " -ForegroundColor $style.Color -NoNewline
     Write-Host $Message
 
-    Write-AVDLog -Message $Message -Level $style.Level -Component $Component
+    Write-AVDLog -Message $Message -Level $style.Level -Component $Component -FileOnly
 }
 
 function Write-AVDSection {
@@ -280,7 +285,7 @@ function Write-AVDSection {
     Write-Host "--- $Title ---" -ForegroundColor White
     Write-Host ''
 
-    Write-AVDLog -Message "=== SECTION: $Title ===" -Level 'Information' -Component 'General'
+    Write-AVDLog -Message "=== SECTION: $Title ===" -Level 'Information' -Component 'General' -FileOnly
 }
 
 function Get-AVDLogPath {

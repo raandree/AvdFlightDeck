@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-#Requires -Modules Az.Accounts, Az.Network, Az.Compute, Az.Resources
+#Requires -Modules Az.Accounts, Az.Network, Az.Compute, Az.Resources, Az.KeyVault
 
 Set-StrictMode -Version Latest
 
@@ -366,6 +366,65 @@ function Test-AVDParameterFile {
     }
 }
 
+function Test-AVDKeyVault {
+    <#
+    .SYNOPSIS
+        Validates access to the Azure Key Vault and the specified secret.
+
+    .DESCRIPTION
+        Checks that the Key Vault exists and that the current identity has
+        permission to read the specified secret. Returns a validation result
+        object.
+
+    .PARAMETER KeyVaultName
+        The name of the Key Vault.
+
+    .PARAMETER SecretName
+        The name of the secret to validate access to.
+
+    .EXAMPLE
+        $result = Test-AVDKeyVault -KeyVaultName 'kv-avd-secrets' -SecretName 'avd-domain-join-password'
+
+    .OUTPUTS
+        System.Management.Automation.PSCustomObject
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)]
+        [ValidateNotNullOrEmpty()]
+        [string]$KeyVaultName,
+
+        [Parameter(Mandatory)]
+        [ValidateNotNullOrEmpty()]
+        [string]$SecretName
+    )
+
+    try {
+        $secret = Get-AzKeyVaultSecret -VaultName $KeyVaultName -Name $SecretName -ErrorAction Stop
+
+        if ($secret) {
+            return [PSCustomObject]@{
+                Check   = "Key Vault '$KeyVaultName'"
+                Success = $true
+                Message = "Key Vault accessible. Secret '$SecretName' exists."
+            }
+        }
+
+        return [PSCustomObject]@{
+            Check   = "Key Vault '$KeyVaultName'"
+            Success = $false
+            Message = "Secret '$SecretName' not found in Key Vault '$KeyVaultName'."
+        }
+    } catch {
+        return [PSCustomObject]@{
+            Check   = "Key Vault '$KeyVaultName'"
+            Success = $false
+            Message = "Key Vault validation failed: $_"
+        }
+    }
+}
+
 function Invoke-AVDPreFlightValidation {
     <#
     .SYNOPSIS
@@ -434,6 +493,12 @@ function Invoke-AVDPreFlightValidation {
 
         # 5. Image gallery
         [void]$results.Add((Test-AVDImageGallery -GallerySubscriptionId $Config.imageGallery.subscriptionId -GalleryResourceGroupName $Config.imageGallery.resourceGroupName -GalleryName $Config.imageGallery.galleryName -ImageDefinitionName $Config.imageGallery.imageDefinitionName))
+
+        # 6. Key Vault (if configured)
+        if ($Config.authentication -and $Config.authentication.useKeyVault) {
+            $kvResult = Test-AVDKeyVault -KeyVaultName $Config.authentication.keyVaultName -SecretName $Config.authentication.domainJoinPasswordSecretName
+            [void]$results.Add($kvResult)
+        }
     }
 
     $allPassed = ($results | Where-Object { -not $_.Success }).Count -eq 0

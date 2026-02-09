@@ -13,6 +13,7 @@
         'Az.Network'
         'Az.Compute'
         'Az.Resources'
+        'Az.KeyVault'
     )
 
     FunctionsToExport = @(
@@ -20,6 +21,7 @@
         'Test-AVDResourceGroup'
         'Test-AVDNetwork'
         'Test-AVDImageGallery'
+        'Test-AVDKeyVault'
         'Test-AVDParameterFile'
         'Invoke-AVDPreFlightValidation'
     )
